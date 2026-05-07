@@ -1,0 +1,121 @@
+{
+  "levels": [
+    {
+      "id": 1,
+      "name": "Goblin Forest",
+      "difficulty": 1,
+      "enemies": [
+        {
+          "type": "goblin",
+          "count": 5,
+          "spawn_pattern": "random"
+        }
+      ],
+      "boss": false,
+      "description": "El primer nivel - practica tus gestos"
+    },
+    {
+      "id": 2,
+      "name": "Orc Fortress",
+      "difficulty": 2,
+      "enemies": [
+        {
+          "type": "goblin",
+          "count": 5,
+          "spawn_pattern": "random"
+        },
+        {
+          "type": "orc",
+          "count": 3,
+          "spawn_pattern": "random"
+        }
+      ],
+      "boss": true,
+      "boss_type": "orc",
+      "boss_health_multiplier": 3,
+      "description": "Primer jefe - el Orc King"
+    },
+    {
+      "id": 3,
+      "name": "Skeleton Crypt",
+      "difficulty": 3,
+      "enemies": [
+        {
+          "type": "goblin",
+          "count": 3,
+          "spawn_pattern": "wave"
+        },
+        {
+          "type": "orc",
+          "count": 3,
+          "spawn_pattern": "random"
+        },
+        {
+          "type": "skeleton",
+          "count": 4,
+          "spawn_pattern": "random"
+        }
+      ],
+      "boss": false,
+      "description": "Cripta oscura - nuevos enemigos"
+    },
+    {
+      "id": 4,
+      "name": "Dragon Peak",
+      "difficulty": 4,
+      "enemies": [
+        {
+          "type": "goblin",
+          "count": 4,
+          "spawn_pattern": "wave"
+        },
+        {
+          "type": "orc",
+          "count": 4,
+          "spawn_pattern": "wave"
+        },
+        {
+          "type": "skeleton",
+          "count": 4,
+          "spawn_pattern": "random"
+        }
+      ],
+      "boss": true,
+      "boss_type": "boss",
+      "boss_health_multiplier": 5,
+      "description": "Montana del dragon - segundo jefe"
+    },
+    {
+      "id": 5,
+      "name": "Abyss",
+      "difficulty": 5,
+      "enemies": [
+        {
+          "type": "goblin",
+          "count": 5,
+          "spawn_pattern": "wave"
+        },
+        {
+          "type": "orc",
+          "count": 5,
+          "spawn_pattern": "wave"
+        },
+        {
+          "type": "skeleton",
+          "count": 5,
+          "spawn_pattern": "wave"
+        }
+      ],
+      "boss": true,
+      "boss_type": "boss",
+      "boss_health_multiplier": 8,
+      "description": "El abismo final - derrota al Overlord"
+    }
+  ],
+  "global_settings": {
+    "spawn_interval": 300,
+    "min_difficulty": 1,
+    "max_difficulty": 5,
+    "difficulty_scaling": 1.2
+  }
+}
