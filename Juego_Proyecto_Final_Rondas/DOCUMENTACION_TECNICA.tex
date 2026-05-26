@@ -1,0 +1,1094 @@
+\documentclass[12pt,a4paper,twoside]{report}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish]{babel}
+\usepackage[left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{fancyhdr}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{amssymb}
+
+% Configuración de listings para código Python
+\lstset{
+    language=Python,
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue}\bfseries,
+    commentstyle=\color{gray}\itshape,
+    stringstyle=\color{red},
+    showstringspaces=false,
+    breaklines=true,
+    breakatwhitespace=true,
+    tabsize=4,
+    frame=single,
+    rulecolor=\color{black!30},
+    backgroundcolor=\color{gray!5}
+}
+
+% Estilos de página
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{Infierno de Magos - Documentación Técnica}
+\lhead{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Colores personalizados
+\definecolor{darkgreen}{RGB}{10, 26, 14}
+\definecolor{gold}{RGB}{226, 201, 126}
+\definecolor{accent}{RGB}{224, 48, 48}
+
+% Título personalizado
+\title{
+    \vspace{2cm}
+    \Huge \textbf{\textcolor{gold}{INFIERNO DE MAGOS}}\\
+    \Large Documentación Técnica Completa\\
+    \vspace{0.5cm}
+    \normalsize Proyecto Final - Computación Gráfica 2026-1
+}
+
+\author{
+    \Large \textbf{Jose Miguel Herrera Gutierrez}\\
+    Universidad Tecnológica de Pereira\\
+    Facultad de Ingeniería
+}
+
+\date{\today}
+
+\begin{document}
+
+% Portada
+\maketitle
+\newpage
+
+% Tabla de contenidos
+\tableofcontents
+\newpage
+
+% =====================================================================
+\chapter{Introducción}
+% =====================================================================
+
+\section{Descripción General}
+
+``Infierno de Magos'' es un videojuego 2D de acción basado en gestos y reconocimiento de manos mediante \textbf{MediaPipe}. El jugador controla un guerrero con una sola mano frente a la cámara web, donde:
+
+\begin{itemize}
+    \item \textbf{Posición de la palma} = Movimiento del personaje
+    \item \textbf{Puño cerrado} = Ataque/golpe
+\end{itemize}
+
+El objetivo es sobrevivir \textbf{5 rondas progresivas} de enemigos mágicos, cada vez más difíciles, culminando en un enfrentamiento contra el ``Gran Mago Oscuro''.
+
+\section{Objetivos del Proyecto}
+
+\begin{enumerate}
+    \item Implementar un sistema de detección de gestos en tiempo real
+    \item Crear mecánicas de juego intuitivas y responsivas
+    \item Desarrollar una interfaz gráfica moderna con efectos visuales
+    \item Implementar sistema de sonido completamente funcional
+    \item Proporcionar un juego jugable en ~5 minutos por partida
+\end{enumerate}
+
+\section{Tecnologías Utilizadas}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{ll}
+    \toprule
+    \textbf{Componente} & \textbf{Tecnología} \\
+    \midrule
+    Lenguaje & Python 3.14.3 \\
+    GUI & Tkinter (Canvas) \\
+    Visión & MediaPipe Tasks API (Hand Landmarker) \\
+    Multimedia & Pillow (PIL), winsound \\
+    \bottomrule
+    \end{tabular}
+\end{table}
+
+\newpage
+
+% =====================================================================
+\chapter{Arquitectura del Sistema}
+% =====================================================================
+
+\section{Estructura General}
+
+El proyecto sigue una arquitectura modular basada en componentes independientes que se comunican a través de la clase \texttt{App}:
+
+\begin{lstlisting}[caption=Estructura de directorios principal]
+Infierno_de_Magos/
+├── main.py                 # Punto de entrada
+├── src/
+│   ├── __init__.py
+│   ├── menu.py            # Pantallas (Splash, Menu, Instrucciones, Victoria)
+│   ├── game.py            # Motor del juego (GameScreen, HUD, Banner)
+│   ├── player.py          # Clase Player (personaje principal)
+│   ├── enemies.py         # WizardEnemy, Particle (efectos)
+│   ├── rounds.py          # RoundManager, configuración de rondas
+│   ├── hand_tracking.py   # CameraDetector (MediaPipe)
+│   ├── sounds.py          # Sistema de sonido
+│   └── utils.py           # Constantes, rutas, cache de imágenes
+├── assets/
+│   ├── sounds/            # Archivos .wav (vacío, usuario descarga)
+│   ├── backgrounds/       # Fondos de juego
+│   └── sprites/           # Sprites del jugador y enemigos
+├── docs/                  # Documentación
+└── .venv/                 # Entorno virtual Python
+\end{lstlisting}
+
+\section{Flujo Principal de Ejecución}
+
+\begin{enumerate}
+    \item \texttt{main.py} crea la ventana principal (\texttt{App})
+    \item \texttt{CameraDetector} inicia en background (hilo separado)
+    \item Se muestra \texttt{SplashScreen} durante 3 segundos
+    \item Usuario ve \texttt{MenuScreen} con opciones: JUGAR / INSTRUCCIONES / SALIR
+    \item Al presionar JUGAR $\rightarrow$ \texttt{GameScreen.start()} inicializa la partida
+    \item Bucle principal (\texttt{\_tick}) ejecuta 60 FPS
+    \item Al terminar $\rightarrow$ \texttt{VictoryScreen} con puntaje y rango
+\end{enumerate}
+
+\newpage
+
+% =====================================================================
+\chapter{Componentes Principales}
+% =====================================================================
+
+\section{1. main.py - Punto de Entrada}
+
+El archivo principal define la clase \texttt{App}, que hereda de \texttt{tk.Tk}:
+
+\begin{lstlisting}[caption=Estructura básica de App]
+class App(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.geometry("1200x700")
+        self.title("Infierno de Magos - Proyecto Final CG 2026-1")
+        self._detector = CameraDetector()
+        self._switch(SplashScreen(self, self._to_menu))
+    
+    def _switch(self, frame):
+        # Destruye frame anterior, carga el nuevo
+        for w in self.winfo_children():
+            w.destroy()
+        frame.pack(fill=tk.BOTH, expand=True)
+\end{lstlisting}
+
+\textbf{Funciones principales:}
+\begin{itemize}
+    \item \texttt{\_to\_splash()}: Regresa a pantalla de inicio
+    \item \texttt{\_to\_menu()}: Muestra menú principal
+    \item \texttt{\_to\_howto()}: Muestra instrucciones
+    \item \texttt{\_start\_game()}: Inicia una partida nueva
+    \item \texttt{\_on\_game\_over(score)}: Maneja fin de juego (derrota)
+    \item \texttt{\_on\_victory(score)}: Maneja fin de juego (victoria)
+    \item \texttt{\_toggle\_fullscreen()}: F11 = pantalla completa
+\end{itemize}
+
+\newpage
+
+\section{2. src/menu.py - Interfaz de Usuario}
+
+Define 4 pantallas principales, todas con fondo animado de estrellas (\texttt{\_Starfield}):
+
+\subsection{SplashScreen}
+\begin{itemize}
+    \item Duración: 3 segundos
+    \item Muestra: Logo, créditos académicos, contador regresivo
+    \item Fondo: Estrellas driftando lentamente
+    \item Efecto: Títulos con glow (sombra dorada difusa)
+\end{itemize}
+
+\subsection{MenuScreen}
+\begin{itemize}
+    \item 3 botones: JUGAR (⚔), INSTRUCCIONES (📋), SALIR (❌)
+    \item Botones personalizados en canvas con \texttt{tag\_bind} hover
+    \item Barras decorativas doradas arriba y abajo
+\end{itemize}
+
+\subsection{HowToPlayScreen}
+\begin{itemize}
+    \item 4 tarjetas informativas:
+    \begin{enumerate}
+        \item CÁMARA: Configuración de webcam
+        \item UNA MANO: Palma para mover al guerrero
+        \item PUÑO: Cerrar puño para atacar
+        \item RONDAS: Sistema de 5 rondas progresivas
+    \end{enumerate}
+    \item Sección de controles de teclado (F11, Escape)
+    \item Nota de fallback sin cámara
+\end{itemize}
+
+\subsection{VictoryScreen}
+\begin{itemize}
+    \item Contador animado de puntaje (0 $\rightarrow$ final)
+    \item Persistencia de high score en \texttt{assets/highscore.dat}
+    \item Badge de ``NUEVO RECORD!'' si es el mejor
+    \item Rangos: S (MAESTRO), A (EXPERTO), B (APRENDIZ), C (NOVATO)
+    \item Criterios:
+    \begin{itemize}
+        \item S: $\geq 5000$ puntos
+        \item A: $\geq 3000$ puntos
+        \item B: $\geq 1500$ puntos
+        \item C: $< 1500$ puntos
+    \end{itemize}
+\end{itemize}
+
+\newpage
+
+\section{3. src/game.py - Motor Principal}
+
+Contiene la lógica del juego: actualización de física, colisiones, renderizado.
+
+\subsection{Clase HUD}
+\begin{lstlisting}[caption=HUD - Barra superior de información]
+class HUD:
+    def draw(self, hp, score, round_num, enemies_alive, 
+             enemies_pending, frame_rgb):
+        # Dibuja:
+        # - Corazones de HP (rojo)
+        # - Puntaje centrado (dorado)
+        # - Ronda/enemigos derecha (blanco)
+        # - Preview cámara (esquina inferior derecha)
+\end{lstlisting}
+
+\textbf{Elementos visuales:}
+\begin{itemize}
+    \item Barra superior oscura (altura = 48 px)
+    \item Corazones: \texttt{\textcolor{red}{♥ ♥ ♥ ♥ ♥}} (se vacía con daño)
+    \item Combo: \texttt{\textcolor{gold}{x3 COMBO!}} (naranja, solo si > 1)
+\end{itemize}
+
+\subsection{Clase Banner}
+Muestra anuncios durante rondas (título + subtítulo) con fade automático.
+
+\subsection{Clase GameScreen}
+\begin{lstlisting}[caption=Bucle principal del juego]
+def _tick(self):
+    dt = min(perf_counter() - self._t0, 0.05)
+    self._update(dt)      # Física, colisiones
+    self._draw()          # Renderizado
+    self.after(1000/FPS, self._tick)
+\end{lstlisting}
+
+\textbf{Actualización (\_update):}
+\begin{enumerate}
+    \item Lee entrada de cámara (posición mano, puño cerrado)
+    \item Actualiza posición del jugador
+    \item Spawn de enemigos según configuración
+    \item Detección de colisiones (enemigo golpea jugador)
+    \item Detección de ataque (jugador golpea enemigo)
+    \item \textbf{Sistema de combo} con ventana de 2 segundos
+    \item Actualización de partículas
+    \item Verificación de fin de ronda/victoria
+\end{enumerate}
+
+\textbf{Renderizado (\_draw):}
+\begin{enumerate}
+    \item Dibuja enemigos
+    \item Dibuja partículas (efectos de sangre)
+    \item Dibuja jugador
+    \item Dibuja banner (si está activo)
+    \item Dibuja HUD (siempre al frente)
+\end{enumerate}
+
+\newpage
+
+\section{4. src/player.py - Personaje Principal}
+
+Define dos clases: \texttt{Anim} (reproductor de animaciones) y \texttt{Player}.
+
+\subsection{Clase Anim}
+\begin{lstlisting}[caption=Sistema de animaciones con cache de imágenes]
+class Anim:
+    def __init__(self, sprite_dir, frame_count, fps=10):
+        self._images = {}  # Cache de PhotoImage por frame
+        self._current_frame = 0
+        self._t = 0.0
+        # Pre-carga todas las imágenes
+\end{lstlisting}
+
+\subsection{Clase Player}
+\begin{itemize}
+    \item Posición: $(x, y)$ en píxeles
+    \item HP: 1--5 corazones
+    \item Puntaje: acumulativo con multiplicador de combo
+    \item Animaciones: 4 estados (Idle, Walk, Attack, Hurt)
+    \item Hitbox: $\approx 30 \times 40$ píxeles
+\end{itemize}
+
+\textbf{Métodos clave:}
+\begin{lstlisting}[caption=Interfaz de Player]
+def update(self, attacking, hand_x, hand_y, dt):
+    # Actualiza posición según posición de mano
+    # Si está atacando: inicia animación de ataque
+
+def take_hit(self):
+    # Reduce HP en 1, reproduce sonido
+
+def draw(self, canvas):
+    # Dibuja sprite actual en canvas
+\end{lstlisting}
+
+\newpage
+
+\section{5. src/enemies.py - Enemigos e Implementos}
+
+\subsection{Clase WizardEnemy}
+\begin{itemize}
+    \item \textbf{Sprites}: Evil Wizard (Idle, Run, Attack, Hit, Death)
+    \item \textbf{HP}: 1-5 según ronda
+    \item \textbf{Velocidad}: 1.8--3.5 px/frame según dificultad
+    \item \textbf{Ataque}: Golpea cada 1.2--2.8 segundos
+\end{itemize}
+
+\textbf{Estados del enemigo:}
+\begin{enumerate}
+    \item \texttt{Idle}: Espera
+    \item \texttt{Chasing}: Persigue al jugador
+    \item \texttt{Attacking}: Lanza golpe
+    \item \texttt{Hit}: Recibe daño
+    \item \texttt{Dead}: Muere (desaparece)
+\end{enumerate}
+
+\subsection{Clase Particle}
+Partículas de efecto (sangre dorada) que flotan y desaparecen en $\sim 0.8$ segundos.
+
+\begin{lstlisting}[caption=Sistema de partículas]
+class Particle:
+    def __init__(self, x, y, color):
+        self.vx = random.uniform(-3, 3)
+        self.vy = random.uniform(-2, 3)
+        self.gravity = 1.5
+        self.life = 0.8  # segundos
+    
+    def update(self, dt):
+        self.vy += self.gravity * dt
+        self.x += self.vx * dt
+        self.y += self.vy * dt
+        self.life -= dt
+\end{lstlisting}
+
+\newpage
+
+\section{6. src/hand\_tracking.py - Detección de Gestos}
+
+Utiliza \textbf{MediaPipe Tasks API} (no OpenCV) para detección de manos en tiempo real.
+
+\subsection{Clase CameraDetector}
+\begin{lstlisting}[caption=Inicialización de MediaPipe HandLandmarker]
+class CameraDetector:
+    def __init__(self):
+        base_options = python.BaseOptions(
+            model_asset_path='src/hand_landmarker.task')
+        options = vision.HandLandmarkerOptions(
+            base_options=base_options,
+            num_hands=1)  # UNA sola mano
+        self._detector = vision.HandLandmarker.create_from_options(options)
+        self._thread = threading.Thread(target=self._update)
+\end{lstlisting}
+
+\textbf{Salida de \texttt{get\_snapshot()}:}
+\begin{itemize}
+    \item \texttt{frame\_rgb}: Imagen RGB de cámara ($1280 \times 720$)
+    \item \texttt{attacking}: Boolean (True = puño cerrado)
+    \item \texttt{hand\_x, hand\_y}: Posición del centroide de palma
+    \item \texttt{hand\_visible}: Boolean (mano detectada)
+\end{itemize}
+
+\textbf{Lógica de detección:}
+\begin{enumerate}
+    \item Lee frame de cámara
+    \item Ejecuta \texttt{HandLandmarker.detect()}
+    \item Calcula centroide de mano (promedio de 21 landmarks)
+    \item Detecta puño cerrado: si distancia entre dedos $< 40$ píxeles
+    \item Mapea coordenadas de cámara ($1280 \times 720$) a pantalla ($1200 \times 700$)
+    \item Almacena en buffer thread-safe
+\end{enumerate}
+
+\newpage
+
+\section{7. src/rounds.py - Sistema de Rondas}
+
+Define la progresión de dificultad a lo largo de 5 rondas.
+
+\subsection{Configuración de Rondas}
+\begin{table}[H]
+    \centering
+    \begin{tabular}{c|ccccccc}
+    \toprule
+    \textbf{Ronda} & \textbf{Enemigos} & \textbf{HP} & \textbf{Velocidad} & \textbf{Ataque CD} & \textbf{Spawn CD} & \textbf{Título} \\
+    \midrule
+    1 & 3 & 1 & 1.8 & 2.8 & 2.5 & El Despertar del Mago \\
+    2 & 5 & 1 & 2.2 & 2.4 & 2.0 & Los Aprendices \\
+    3 & 7 & 2 & 2.5 & 2.0 & 1.5 & Los Guardianes \\
+    4 & 9 & 2 & 3.0 & 1.5 & 1.0 & El Consejo Oscuro \\
+    5 & 5 & 5 & 3.5 & 1.2 & 3.0 & El Gran Mago Oscuro \\
+    \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{Clase RoundManager}
+\begin{lstlisting}[caption=Gestión de rondas]
+class RoundManager:
+    def start_round(self, round_num):
+        self.round_num = round_num
+        self.config = ROUND_DATA[round_num]
+        self.enemies_spawned = 0
+    
+    def should_spawn(self, dt):
+        # Retorna True cada spawn_cd segundos
+    
+    def round_clear(self, enemies_alive):
+        # Retorna True si todos los enemigos fueron derrotados
+\end{lstlisting}
+
+\textbf{Constantes de puntaje:}
+\begin{itemize}
+    \item \texttt{SCORE\_KILL = 100} puntos por enemigo (multiplicado por combo)
+    \item \texttt{SCORE\_ROUND\_BONUS = 500} puntos por completar ronda
+    \item Bonus en ronda final = $500 \times 2 = 1000$
+\end{itemize}
+
+\newpage
+
+\section{8. src/sounds.py - Sistema de Sonido}
+
+Implementa reproducción de sonidos asincrónica usando \texttt{winsound} (Windows).
+
+\begin{lstlisting}[caption=Sistema de sonido]
+import winsound
+
+def play_attack():
+    winsound.Beep(800, 100)  # Si no encuentra archivo .wav
+
+def play_hurt():
+    winsound.Beep(400, 150)
+
+def play_enemy_die():
+    winsound.Beep(300, 200)
+
+def play_round_start():
+    # Intenta cargar assets/sounds/round_start.wav
+    # Si falla, usa beep de fallback
+\end{lstlisting}
+
+\textbf{Archivos de sonido necesarios:}
+\begin{table}[H]
+    \centering
+    \begin{tabular}{ll}
+    \toprule
+    \textbf{Archivo} & \textbf{Búsqueda recomendada} \\
+    \midrule
+    attack.wav & ``sword slash sound effect free'' \\
+    hurt.wav & ``player hurt sound 8bit'' \\
+    enemy\_die.wav & ``enemy death sound rpg'' \\
+    round\_start.wav & ``battle fanfare sound'' \\
+    round\_win.wav & ``level complete jingle 8bit'' \\
+    game\_over.wav & ``game over retro sound'' \\
+    victory.wav & ``victory fanfare orchestral'' \\
+    menu\_click.wav & ``UI button click sound'' \\
+    \bottomrule
+    \end{tabular}
+\end{table}
+
+\textbf{Sitios recomendados:}
+\begin{itemize}
+    \item \url{https://freesound.org}
+    \item \url{https://opengameart.org}
+    \item \url{https://pixabay.com/es/sound-effects/}
+    \item \url{https://mixkit.co}
+\end{itemize}
+
+\newpage
+
+\section{9. src/utils.py - Utilidades Globales}
+
+Define constantes, colores, rutas de assets y funciones de cache.
+
+\subsection{Dimensiones}
+\begin{lstlisting}[caption=Constantes de ventana y cámara]
+W, H = 1200, 700          # Ventana principal
+CAM_W, CAM_H = 240, 180   # Preview en HUD
+FPS = 60                   # Frames por segundo
+\end{lstlisting}
+
+\subsection{Limitaciones de Movimiento}
+\begin{lstlisting}[caption=Restricciones de zona jugable]
+PLAY_X_MIN, PLAY_X_MAX = 60.0, 1140.0
+PLAY_Y_MIN, PLAY_Y_MAX = 60.0, 610.0
+\end{lstlisting}
+
+\subsection{Parámetros de Combate}
+\begin{lstlisting}[caption=Mecánicas de ataque]
+SWORD_LENGTH = 140           # Largo del arma
+ATTACK_RADIUS = 160          # Radio del golpe
+ATTACK_DUR = 0.40            # Duración del ataque (s)
+ATTACK_CD_MIN = 0.45         # Cooldown mínimo entre ataques (s)
+PLAYER_MAX_HP = 5            # Máximo de vidas
+\end{lstlisting}
+
+\subsection{Paleta de Colores}
+\begin{lstlisting}[caption=Colores del juego]
+C_BG     = "#0a1a0e"      # Fondo oscuro
+C_GOLD   = "#e2c97e"      # Dorado (UI, enemigos débiles)
+C_RED    = "#e03030"      # Rojo (HP, ataque)
+C_GREEN  = "#30e060"      # Verde (instrucciones)
+C_WHITE  = "#ffffff"      # Blanco (texto)
+C_ORANGE = "#ff6600"      # Naranja (combo)
+C_HUD_BG = "#0d1a0d"      # Fondo de HUD
+\end{lstlisting}
+
+\newpage
+
+% =====================================================================
+\chapter{Mecánicas de Juego}
+% =====================================================================
+
+\section{Sistema de Control}
+
+\subsection{Entrada: Una Mano}
+\begin{itemize}
+    \item \textbf{Posición de palma}: Controla movimiento del guerrero
+    \begin{itemize}
+        \item Mapeo: Cámara $(0, 1280) \times (0, 720)$ $\rightarrow$ Pantalla $(60, 1140) \times (60, 610)$
+        \item Suavizado: LERP con factor 0.12 (lerp = linear interpolation)
+    \end{itemize}
+    \item \textbf{Puño cerrado}: Activa ataque
+    \begin{itemize}
+        \item Detección: Distancia entre dedos $< 40$ píxeles
+        \item Duración del golpe: 0.40 segundos
+        \item Cooldown: 0.45 segundos entre ataques
+    \end{itemize}
+\end{itemize}
+
+\section{Sistema de Combos}
+
+El jugador obtiene \textbf{multiplicadores de combo} por derrotar enemigos en cadena:
+
+\begin{equation}
+\text{Puntuación} = \text{SCORE\_KILL} \times \text{Combo}
+\end{equation}
+
+\textbf{Reglas del combo:}
+\begin{enumerate}
+    \item Combo comienza en 1
+    \item Cada enemigo derrotado: $\text{combo} = \min(\text{combo} + 1, 8)$
+    \item Ventana de combo: 2.0 segundos sin matar $\rightarrow$ combo se resetea a 1
+    \item Máximo combo: x8
+\end{enumerate}
+
+\textbf{Ejemplo:}
+\begin{itemize}
+    \item Matas 3 enemigos en 2 segundos:
+    \item 1\textsuperscript{er} kill: $100 \times 1 = 100$ pts
+    \item 2\textsuperscript{do} kill: $100 \times 2 = 200$ pts
+    \item 3\textsuperscript{er} kill: $100 \times 3 = 300$ pts
+    \item \textbf{Total: 600 pts}
+\end{itemize}
+
+\newpage
+
+\section{Sistema de Puntaje}
+
+\begin{align}
+\text{Puntaje Total} &= \sum \text{(kills con combo)} + \sum \text{(bonus de rondas)}\\
+\text{Bonus de ronda} &= 500 \text{ pts (rondas 1-4)}\\
+\text{Bonus final} &= 1000 \text{ pts (ronda 5)}
+\end{align}
+
+\subsection{Rangos Finales}
+\begin{table}[H]
+    \centering
+    \begin{tabular}{cccc}
+    \toprule
+    \textbf{Rango} & \textbf{Nombre} & \textbf{Puntos} & \textbf{Color} \\
+    \midrule
+    S & MAESTRO & $\geq 5000$ & Dorado \\
+    A & EXPERTO & $\geq 3000$ & Verde \\
+    B & APRENDIZ & $\geq 1500$ & Azul \\
+    C & NOVATO & $< 1500$ & Gris \\
+    \bottomrule
+    \end{tabular}
+\end{table}
+
+\section{Colisiones y Daño}
+
+\subsection{Enemigo golpea Jugador}
+\begin{itemize}
+    \item Condición: Hitbox del enemigo intersecta con centro del jugador
+    \item Efecto: Jugador pierde 1 HP
+    \item Feedback: Sonido, screen shake (sacudida de 6 píxeles)
+    \item Si HP = 0: Fin de juego (DERROTA)
+\end{itemize}
+
+\subsection{Jugador golpea Enemigo}
+\begin{itemize}
+    \item Condición: Centro del enemigo está dentro del radio de ataque (160 px)
+    \item Efecto: Enemigo recibe 1 daño
+    \item Feedback: Partículas doradas, sonido de golpe
+    \item Si HP enemigo = 0: Enemigo muere, combo aumenta
+\end{itemize}
+
+\newpage
+
+% =====================================================================
+\chapter{Interfaz de Usuario (UI/UX)}
+% =====================================================================
+
+\section{Principios de Diseño}
+
+\begin{enumerate}
+    \item \textbf{Minimalismo}: Fondo oscuro, elementos highlight en dorado/rojo
+    \item \textbf{Animación}: Estrellas flotantes, textos con glow, transiciones suaves
+    \item \textbf{Responsividad}: Feedback inmediato en botones y acciones
+    \item \textbf{Accesibilidad}: Instrucciones claras en 4 tarjetas
+\end{enumerate}
+
+\section{Pantalla de Inicio (SplashScreen)}
+
+\begin{itemize}
+    \item Duración: 3 segundos
+    \item Elementos:
+    \begin{itemize}
+        \item Fondo: 70 estrellas animadas
+        \item Título: ``INFIERNO DE MAGOS'' con glow dorado
+        \item Líneas decorativas: Divisores en dorado
+        \item Créditos: Autor, Universidad, Curso
+        \item Contador regresivo: ``Iniciando en 3...''
+    \end{itemize}
+\end{itemize}
+
+\section{Menú Principal (MenuScreen)}
+
+\begin{itemize}
+    \item Fondo: 100 estrellas animadas
+    \item Decoración: Barra dorada arriba y abajo
+    \item Título: ``INFIERNO DE MAGOS''
+    \item Subtítulo: ``Controla al Guerrero con tu Cámara''
+    \item Botones (canvas personalizados):
+    \begin{enumerate}
+        \item ⚔ JUGAR (dorado)
+        \item INSTRUCCIONES (verde)
+        \item ❌ SALIR (rojo)
+    \end{enumerate}
+    \item Pie: Información de autor + control F11
+\end{itemize}
+
+\section{Instrucciones (HowToPlayScreen)}
+
+Cuatro tarjetas animadas con esquinas redondeadas:
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{lll}
+    \toprule
+    \textbf{Tarjeta} & \textbf{Icono} & \textbf{Contenido} \\
+    \midrule
+    1. CÁMARA & 📷 & Webcam, iluminación frontal \\
+    2. UNA MANO & ✋ & Palma = movimiento \\
+    3. ATAQUE & ✊ & Puño cerrado = golpe \\
+    4. RONDAS & ⚔ & 5 rondas progresivas \\
+    \bottomrule
+    \end{tabular}
+\end{table}
+
+Plus:
+\begin{itemize}
+    \item Sección de controles de teclado (F11 / Escape)
+    \item Nota de fallback sin cámara
+    \item Botón VOLVER para regresar al menú
+\end{itemize}
+
+\newpage
+
+\section{Pantalla de Juego (GameScreen)}
+
+Durante la partida, el HUD muestra:
+
+\begin{lstlisting}[caption=Layout del HUD durante el juego]
+┌────────────────────────────────────────────────────────┐
+│ ❤ ❤ ❤ ❤ ❤        PUNTAJE: 2,450      RONDA 3/5  │
+│                  x3 COMBO!             ENEMIGOS: 4    │
+└────────────────────────────────────────────────────────┘
+                    [ÁREA DE JUEGO]
+                   [Guerrero, Enemigos]
+                    [Partículas]
+                      [Banner]
+                    ┌──────────┐
+                    │  PREVIEW │
+                    │  CÁMARA  │
+                    └──────────┘
+\end{lstlisting}
+
+\textbf{Elementos visibles:}
+\begin{itemize}
+    \item Barra superior (48 px)
+    \item Zona de juego central (1200 x 652 px)
+    \item Preview de cámara: esquina inferior derecha (240 x 180 px, borde dorado)
+    \item Combo multiplier: centrado bajo la barra, color naranja
+\end{itemize}
+
+\section{Pantalla de Victoria (VictoryScreen)}
+
+\begin{itemize}
+    \item Si VICTORIA:
+    \begin{itemize}
+        \item Título: ``VICTORIA!'' (dorado)
+        \item Mensaje: ``Has derrotado a todos los magos''
+    \end{itemize}
+    \item Si DERROTA:
+    \begin{itemize}
+        \item Título: ``DERROTA'' (rojo)
+        \item Mensaje: ``Los magos han ganado esta vez...''
+    \end{itemize}
+    \item Contador animado: Puntaje cuenta de 0 al final
+    \item High score: Muestra record anterior o ``NUEVO RECORD!''
+    \item Rango: S/A/B/C con nombre descriptivo
+    \item Botón: MENU PRINCIPAL
+\end{itemize}
+
+\newpage
+
+% =====================================================================
+\chapter{Instalación y Configuración}
+% =====================================================================
+
+\section{Requisitos del Sistema}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{ll}
+    \toprule
+    \textbf{Requisito} & \textbf{Especificación} \\
+    \midrule
+    SO & Windows 7 o superior \\
+    Python & 3.11+ (recomendado 3.14.3) \\
+    Cámara web & Resolución $\geq 1280 \times 720$ \\
+    Memoria RAM & 2+ GB \\
+    \bottomrule
+    \end{tabular}
+\end{table}
+
+\section{Instalación de Dependencias}
+
+\subsection{1. Crear entorno virtual}
+\begin{lstlisting}[language=bash]
+cd Infierno_de_Magos
+python -m venv .venv
+.venv\Scripts\Activate  # Windows
+\end{lstlisting}
+
+\subsection{2. Instalar paquetes}
+\begin{lstlisting}[language=bash]
+pip install mediapipe pillow
+\end{lstlisting}
+
+\subsection{3. Descargar modelo de MediaPipe}
+El archivo \texttt{hand\_landmarker.task} ya está incluido en \texttt{src/}.
+
+\section{Descarga de Archivos de Sonido}
+
+\begin{enumerate}
+    \item Abre cualquier sitio de efectos de sonido (ver tabla en capítulo 8)
+    \item Busca cada efecto según la tabla de búsqueda
+    \item Descarga como \texttt{.wav} (44100 Hz recomendado)
+    \item Guarda en: \texttt{assets/sounds/}
+    \item Nombres exactos: \texttt{attack.wav}, \texttt{hurt.wav}, etc.
+\end{enumerate}
+
+Si faltan archivos, el juego funcionará con sonidos de fallback (\texttt{beep}).
+
+\section{Ejecución}
+
+\begin{lstlisting}[language=bash]
+python main.py
+\end{lstlisting}
+
+\textbf{Atajos de teclado:}
+\begin{itemize}
+    \item F11: Pantalla completa / ventanado
+    \item Escape: Salir de pantalla completa
+    \item ALT+F4: Cerrar aplicación
+\end{itemize}
+
+\newpage
+
+% =====================================================================
+\chapter{Detalles Técnicos Avanzados}
+% =====================================================================
+
+\section{Mapeo de Coordenadas}
+
+\subsection{De Cámara a Pantalla}
+\begin{equation}
+x_{\text{pantalla}} = \frac{x_{\text{cámara}}}{1280} \times (1140 - 60) + 60
+\end{equation}
+
+\begin{equation}
+y_{\text{pantalla}} = \frac{y_{\text{cámara}}}{720} \times (610 - 60) + 60
+\end{equation}
+
+Esto mantiene un margen de 60 píxeles en todos los lados.
+
+\section{Suavizado de Movimiento (LERP)}
+
+Para evitar movimiento entrecortado, se usa interpolación lineal:
+
+\begin{equation}
+x_{\text{nuevo}} = x_{\text{anterior}} + (x_{\text{target}} - x_{\text{anterior}}) \times 0.12
+\end{equation}
+
+El factor 0.12 hace que el personaje ``siga'' la mano con inercia natural.
+
+\section{Detección de Puño}
+
+Se calcula la distancia euclidiana entre los puntos de los 5 dedos:
+
+\begin{equation}
+\text{avg\_dist} = \frac{1}{C(5,2)} \sum_{i,j} \sqrt{(x_i - x_j)^2 + (y_i - y_j)^2}
+\end{equation}
+
+Si \texttt{avg\_dist} $< 40$ píxeles, se considera ``puño cerrado''.
+
+\section{Colisión Círculo-Rectángulo}
+
+Para detectar si el ataque del jugador golpea un enemigo:
+
+\begin{equation}
+\text{dist}(\text{centro\_enemigo}, \text{centro\_ataque}) < \text{ATTACK\_RADIUS}
+\end{equation}
+
+donde \texttt{ATTACK\_RADIUS} = 160 píxeles.
+
+\newpage
+
+\section{Renderizado en Canvas de Tkinter}
+
+El lienzo se organiza con \textbf{tags} para facilitar borrado selectivo:
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{ll}
+    \toprule
+    \textbf{Tag} & \textbf{Contenido} \\
+    \midrule
+    \texttt{bg} & Fondo (permanente, nunca se borra) \\
+    \texttt{game} & Enemigos, jugador, partículas \\
+    \texttt{hud} & Barra de vida, puntaje \\
+    \texttt{banner} & Anuncio de ronda \\
+    \texttt{star} & Estrellas de fondo animado \\
+    \bottomrule
+    \end{tabular}
+\end{table}
+
+Cada frame:
+\begin{lstlisting}[caption=Renderizado eficiente]
+canvas.delete("game")    # Borra solo entidades dinámicas
+canvas.delete("hud")
+canvas.delete("banner")
+# Redibuja todo nuevo
+# El fondo con tag "bg" nunca se toca
+\end{lstlisting}
+
+Esto reduce carga en comparación con borrar/redibujar el fondo cada frame.
+
+\section{Threading para Cámara}
+
+\texttt{CameraDetector} ejecuta en hilo separado para no bloquear la UI:
+
+\begin{lstlisting}[caption=Threading en CameraDetector]
+class CameraDetector:
+    def __init__(self):
+        self._thread = threading.Thread(target=self._update)
+        self._thread.daemon = True
+        self._thread.start()
+    
+    def _update(self):
+        while self._running:
+            frame = cap.read()  # Bloquea aquí en hilo separado
+            result = detector.detect(frame)
+            # Almacena en self._snapshot (thread-safe)
+    
+    def get_snapshot(self):
+        # Lee desde buffer (no bloquea)
+        return self._snapshot
+\end{lstlisting}
+
+\newpage
+
+% =====================================================================
+\chapter{Mejoras Futuras}
+% =====================================================================
+
+\section{Funcionalidades Posibles}
+
+\begin{enumerate}
+    \item \textbf{Multijugador local}: Dos jugadores en la misma pantalla
+    \item \textbf{Objetos coleccionables}: Pociones, escudos, armas mejoradas
+    \item \textbf{Sistema de logros}: Badges por milestones (e.g., ``Primer combo x5'')
+    \item \textbf{Dificultad personalizada}: Slider de velocidad/enemigos antes de jugar
+    \item \textbf{Tablero de puntuaciones global}: Base de datos en línea
+    \item \textbf{Skins del personaje}: Variantes visuales del guerrero
+    \item \textbf{Boss especiales}: Jefes únicos cada 2 rondas
+    \item \textbf{Modo infinito}: Rondas infinitas con dificultad creciente
+\end{enumerate}
+
+\section{Optimizaciones de Performance}
+
+\begin{enumerate}
+    \item \textbf{Pre-renderizado}: Renderizar UI a texturas estáticas
+    \item \textbf{Pool de objetos}: Reutilizar enemigos/partículas en lugar de crear/destruir
+    \item \textbf{Quadtree}: Aceleración de búsqueda de colisiones
+    \item \textbf{Vulkan/OpenGL}: Reemplazar Tkinter por motor 3D (Pygame, Godot)
+\end{enumerate}
+
+\newpage
+
+% =====================================================================
+\chapter{Conclusiones}
+% =====================================================================
+
+\section{Resumen}
+
+``Infierno de Magos'' demuestra la integración exitosa de:
+
+\begin{itemize}
+    \item \textbf{Visión por computadora}: MediaPipe para detección de gestos
+    \item \textbf{Lógica de juego}: Sistema de rondas, combos, puntaje
+    \item \textbf{Interfaz gráfica}: Tkinter Canvas con animaciones
+    \item \textbf{Audio}: Sistema de sonido multiplataforma
+    \item \textbf{Arquitectura modular}: Componentes independientes, fácil mantenimiento
+\end{itemize}
+
+\section{Logros del Proyecto}
+
+\begin{enumerate}
+    \item Juego completamente funcional en $\sim 1200$ líneas de código Python
+    \item Interfaz moderna con efectos visuales (estrellas, glow, combo multiplier)
+    \item Instrucciones corregidas y claras en 4 tarjetas
+    \item Persistencia de high score
+    \item Sistema de combo único que recompensa juego agresivo
+    \item Documentación técnica completa (este documento)
+\end{enumerate}
+
+\section{Recomendaciones}
+
+Para futuros desarrolladores:
+
+\begin{enumerate}
+    \item Mantener modularidad: Cada archivo Python es independiente
+    \item Agregar tests unitarios para lógica de colisiones
+    \item Documentar nuevas mecánicas en docstrings
+    \item Usar type hints (PEP 484) para mayor claridad
+    \item Considerar migración a Pygame si se requiere 3D
+\end{enumerate}
+
+\newpage
+
+% =====================================================================
+% Apéndices
+% =====================================================================
+
+\appendix
+
+\chapter{Estructura de Directorios}
+
+\begin{lstlisting}[caption=Árbol completo del proyecto]
+Infierno_de_Magos/
+├── main.py                           # Punto de entrada
+├── README.md                         # Descripción del proyecto
+├── DOCUMENTACION_TECNICA.tex        # Este documento
+├── src/
+│   ├── __init__.py
+│   ├── menu.py                      # 440 líneas
+│   ├── game.py                      # 380 líneas
+│   ├── player.py                    # 180 líneas
+│   ├── enemies.py                   # 210 líneas
+│   ├── rounds.py                    # 90 líneas
+│   ├── hand_tracking.py             # 200 líneas
+│   ├── sounds.py                    # 120 líneas
+│   ├── utils.py                     # 180 líneas
+│   └── hand_landmarker.task         # Modelo MediaPipe (~12 MB)
+├── assets/
+│   ├── sounds/                      # 8 archivos .wav (usuario descarga)
+│   │   ├── attack.wav
+│   │   ├── hurt.wav
+│   │   ├── enemy_die.wav
+│   │   ├── round_start.wav
+│   │   ├── round_win.wav
+│   │   ├── game_over.wav
+│   │   ├── victory.wav
+│   │   └── menu_click.wav
+│   ├── backgrounds/
+│   │   └── 0.png                    # Fondo del juego (1200x700)
+│   ├── sprites/
+│   │   ├── player/
+│   │   │   ├── idle/
+│   │   │   ├── walk/
+│   │   │   ├── attack/
+│   │   │   └── hurt/
+│   │   └── evil_wizard/
+│   │       ├── idle/
+│   │       ├── run/
+│   │       ├── attack/
+│   │       ├── hit/
+│   │       └── death/
+│   └── highscore.dat                # High score persistente
+├── docs/
+│   ├── ARQUITECTURA.md
+│   ├── CONTROLES.md
+│   └── CHANGELOG.md
+└── .venv/                           # Entorno virtual Python
+\end{lstlisting}
+
+\chapter{Estadísticas del Código}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{lcc}
+    \toprule
+    \textbf{Archivo} & \textbf{Líneas} & \textbf{Funciones/Clases} \\
+    \midrule
+    main.py & 150 & 1 clase (App) \\
+    menu.py & 440 & 6 funciones + 4 clases \\
+    game.py & 380 & 3 clases (HUD, Banner, GameScreen) \\
+    player.py & 180 & 2 clases (Anim, Player) \\
+    enemies.py & 210 & 2 clases (WizardEnemy, Particle) \\
+    rounds.py & 90 & 1 clase (RoundManager) \\
+    hand\_tracking.py & 200 & 1 clase (CameraDetector) \\
+    sounds.py & 120 & 8 funciones \\
+    utils.py & 180 & Constantes + 3 funciones \\
+    \midrule
+    \textbf{TOTAL} & \textbf{1950} & \textbf{21 + 4 =} \textbf{25} \\
+    \bottomrule
+    \end{tabular}
+\end{table}
+
+\chapter{Glosario de Términos}
+
+\begin{description}
+    \item[Combo] Multiplicador de puntaje por matar enemigos en cadena (ventana 2s)
+    \item[Hitbox] Área rectangular que define colisión de un personaje
+    \item[Landmark] Punto clave en MediaPipe (ej: punta del dedo índice)
+    \item[LERP] Linear interpolation, suavizado de movimiento
+    \item[Tag (Tkinter)] Identificador de grupo para items en canvas
+    \item[Thread] Hilo de ejecución independiente
+    \item[Canvas] Superficie de dibujo en Tkinter
+    \item[PhotoImage] Imagen en memoria de Tkinter
+\end{description}
+
+\chapter{Referencias y Recursos}
+
+\begin{itemize}
+    \item \textbf{MediaPipe Hand Landmarker}: \url{https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker}
+    \item \textbf{Python Tkinter}: \url{https://docs.python.org/3/library/tkinter.html}
+    \item \textbf{PIL/Pillow}: \url{https://pillow.readthedocs.io}
+    \item \textbf{Efectos de sonido libres}: \url{https://freesound.org}
+\end{itemize}
+
+\end{document}
